@@ -17,8 +17,7 @@ import (
 	"github.com/oschwald/geoip2-golang"
 )
 
-// The GeoIP database containing data on what IP match to what city/country blah
-// blah.
+// The GeoIP database, mapping IP addresses to city and country information.
 var db *geoip2.Reader
 var currFilename = "data/" + time.Now().Format("2006-01") + ".mmdb"
 var dbMtx = new(sync.RWMutex)
@@ -113,7 +112,7 @@ func main() {
 	}
 	go updater()
 
-	// Get the HTTP server rollin'
+	// Start the HTTP server.
 	log.Println("Server listening!")
 	http.ListenAndServe(":80", http.HandlerFunc(handler))
 }
@@ -170,15 +169,16 @@ func handler(w http.ResponseWriter, r *http.Request) {
 		IPAddress = requestedThings[1]
 	}
 
-	// Set the requested IP to the user's request request IP, if we got no address.
+	// Set the requested IP to the requester's IP, if we got no address.
 	if IPAddress == "" || IPAddress == "self" {
 		// The request is most likely being done through a reverse proxy.
-		if realIP, ok := r.Header["X-Real-Ip"]; ok && len(r.Header["X-Real-Ip"]) > 0 {
+		if realIP, ok := r.Header["X-Real-Ip"]; ok && len(realIP) > 0 {
 			IPAddress = realIP[0]
 		} else {
-			// Get the real actual request IP without the trolls
-			IPAddress = UnfuckRequestIP(r.RemoteAddr)
+			IPAddress = r.RemoteAddr
 		}
+		// Remove the port and the brackets from the address, if present.
+		IPAddress = StripIPPort(IPAddress)
 	}
 
 	ip := net.ParseIP(IPAddress)
@@ -249,14 +249,17 @@ func handler(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// Very restrictive, but this way it shouldn't completely fuck up.
+// Very restrictive, but this keeps it safe from malformed callbacks.
 var callbackJSONP = regexp.MustCompile(`^[a-zA-Z_\$][a-zA-Z0-9_\$]*$`)
 
-// Remove from the IP eventual [ or ], and remove the port part of the IP.
-func UnfuckRequestIP(ip string) string {
-	ip = strings.Replace(ip, "[", "", 1)
-	ip = strings.Replace(ip, "]", "", 1)
-	ss := strings.Split(ip, ":")
-	ip = strings.Join(ss[:len(ss)-1], ":")
-	return ip
+// StripIPPort removes the port and any surrounding brackets from an address,
+// such as "1.2.3.4:80" or "[2a01:e11::1]:80". An address without a port, like a
+// bare IPv6 address, is returned unchanged, minus any brackets around it.
+func StripIPPort(ip string) string {
+	// Addresses with a port: "1.2.3.4:80", "[2a01:e11::1]:80".
+	if host, _, err := net.SplitHostPort(ip); err == nil {
+		return host
+	}
+	// Bare addresses, possibly wrapped in brackets: "[2a01:e11::1]".
+	return strings.Trim(ip, "[]")
 }
