@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-test:
+    runs-on: hetzner
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+
+      - name: Build
+        run: go build ./...
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        # TestHandlerIPAddress skips when data/2023-01.mmdb is absent (the
+        # database is gitignored), so the CI run covers the IP parsing and
+        # handler tests that do not need GeoIP data.
+        run: go test ./...
+
+      - name: Build container image
+        run: docker build -t ipzxqco:ci .
