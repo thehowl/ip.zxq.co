@@ -32,3 +32,23 @@ jobs:
 
       - name: Build container image
         run: docker build -t ipzxqco:ci .
+
+      - name: Log in to Docker Hub
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: printf '%s' "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+
+      - name: Push tag and latest
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          set -eu
+          version="${REF#refs/tags/}"
+          version="${version#v}"
+          docker tag ipzxqco:ci "howl/ipzxqco:${version}"
+          docker tag ipzxqco:ci howl/ipzxqco:latest
+          docker push "howl/ipzxqco:${version}"
+          docker push howl/ipzxqco:latest
