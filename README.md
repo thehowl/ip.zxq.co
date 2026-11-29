@@ -80,20 +80,6 @@ docker hub: <https://hub.docker.com/r/howl/ipzxqco>.
 `docker compose up` with the docker-compose file will set up ip.zxq.co on your
 machine, listening on port 8123, with attempts to update every week.
 
-## CI
-
-Forgejo Actions builds, vets and tests the project, and builds the Docker image
-on every push. Pushing a tag publishes `howl/ipzxqco:<tag>` and
-`howl/ipzxqco:latest` to Docker Hub. The workflow lives in
-`.forgejo/workflows/ci.yml` and runs on the ephemeral `hetzner` runner.
-
-Publishing needs two secrets in the repository settings (Settings → Secrets and
-variables → Actions):
-
-- `DOCKERHUB_USERNAME` — `howl`;
-- `DOCKERHUB_TOKEN` — a Docker Hub access token with Read & Write permission
-  (Docker Hub → Account Settings → Security → New Access Token).
-
 ## License
 
 The code is under the MIT license. Check LICENSE file for the full text.
